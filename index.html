@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>61B模拟器</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Vue 3 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.3.4/dist/vue.global.min.js"></script>
+    <!-- 游戏数据文件 -->
+    <script src="gameData.js"></script>
+    <style>
+        /* 全局样式 */
+        body {
+            background-color: #0f172a;
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            overflow-x: hidden;
+        }
+
+        /* CRT扫描线效果 */
+        .crt-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 1000;
+            animation: flicker 0.1s infinite alternate;
+        }
+
+        /* 屏幕闪烁效果 */
+        @keyframes flicker {
+            0% { opacity: 1; }
+            100% { opacity: 0.98; }
+        }
+
+        /* 背景弹幕墙 */
+        .danmaku-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .danmaku {
+            position: absolute;
+            white-space: nowrap;
+            font-size: 14px;
+            opacity: 0.2;
+            animation: danmaku-move linear infinite;
+        }
+
+        @keyframes danmaku-move {
+            0% { transform: translateX(100vw); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* 打字机效果 */
+        .typewriter-container {
+            position: relative;
+            overflow: hidden;
+        }
+
+        .typewriter-text {
+            display: block;
+            overflow: hidden;
+            white-space: normal;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            border-right: 2px solid #00ff00;
+            animation: blink-caret 0.75s step-end infinite;
+        }
+
+        @keyframes blink-caret {
+            from, to { border-color: transparent; }
+            50% { border-color: #00ff00; }
+        }
+
+        /* 玻璃拟态卡片 */
+        .glass-card {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 霓虹边框 */
+        .neon-border {
+            border: 2px solid #00ff00;
+            box-shadow: 0 0 10px #00ff00, 0 0 20px rgba(0, 255, 0, 0.3);
+        }
+
+        /* 赛博朋克切角按钮 */
+        .cyber-button {
+            position: relative;
+            background: linear-gradient(135deg, #00ff00, #008000);
+            border: none;
+            color: #000000;
+            font-weight: bold;
+            padding: 12px 24px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            clip-path: polygon(0% 0%, 95% 0%, 100% 10%, 100% 100%, 5% 100%, 0% 90%);
+        }
+
+        .cyber-button:hover {
+            transform: translateX(5px);
+            box-shadow: 0 0 15px #00ff00, 0 0 30px rgba(0, 255, 0, 0.5);
+            color: #ffffff;
+        }
+
+        .cyber-button.red {
+            background: linear-gradient(135deg, #ff0000, #800000);
+        }
+
+        .cyber-button.red:hover {
+            box-shadow: 0 0 15px #ff0000, 0 0 30px rgba(255, 0, 0, 0.5);
+        }
+
+        /* 加分反馈动画 */
+        .score-up {
+            animation: scoreUp 0.5s ease-in-out;
+        }
+
+        @keyframes scoreUp {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.5); color: #00ff00; }
+            100% { transform: scale(1); }
+        }
+
+        /* 扣分反馈动画 */
+        .score-down {
+            animation: scoreDown 0.5s ease-in-out;
+        }
+
+        @keyframes scoreDown {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.5); color: #ff0000; }
+            100% { transform: scale(1); }
+        }
+
+        /* 屏幕震动效果 */
+        .shake {
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* 红温边框效果 */
+        .red-temperature {
+            animation: redTemp 0.5s ease-in-out;
+        }
+
+        @keyframes redTemp {
+            0% { box-shadow: none; }
+            50% { box-shadow: 0 0 20px #ff0000, inset 0 0 20px rgba(255, 0, 0, 0.3); }
+            100% { box-shadow: none; }
+        }
+
+        /* 绿色荧光闪烁 */
+        .green-glow {
+            animation: greenGlow 0.5s ease-in-out;
+        }
+
+        @keyframes greenGlow {
+            0% { box-shadow: none; }
+            50% { box-shadow: 0 0 20px #00ff00, inset 0 0 20px rgba(0, 255, 0, 0.3); }
+            100% { box-shadow: none; }
+        }
+
+        /* 日志样式 */
+        .log-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .log-user {
+            font-weight: bold;
+            margin-right: 8px;
+            color: #ff6600;
+        }
+
+        .log-event {
+            color: #ffffff;
+        }
+
+        .log-choice {
+            color: #00ff00;
+            font-weight: bold;
+        }
+
+        /* 滚动条样式 */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(0, 255, 0, 0.5);
+            border-radius: 4px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(0, 255, 0, 0.8);
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- CRT扫描线覆盖层 -->
+    <div class="crt-overlay"></div>
+    
+    <!-- 背景弹幕墙 -->
+    <div class="danmaku-container" id="danmakuContainer"></div>
+
+    <div id="app" class="container mx-auto px-4 py-8">
+        <!-- 顶部状态栏 -->
+        <header class="mb-8">
+            <div class="flex justify-between items-center">
+                <h1 class="text-4xl font-bold text-center flex-1 bg-gradient-to-r from-green-400 to-cyan-400 bg-clip-text text-transparent">
+                    61B模拟器
+                </h1>
+                <div class="glass-card px-6 py-3 rounded-lg border border-gray-700">
+                    <span class="text-gray-400">玩机器指数:</span>
+                    <span :class="['text-xl font-bold ml-2', scoreAnimationClass]" :key="machineIndex">
+                        {{ machineIndex }}
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主交互区 -->
+        <main :class="['max-w-4xl mx-auto glass-card rounded-xl p-8 shadow-2xl', screenAnimationClass]" :key="currentEvent.id">
+            <!-- 多媒体内容 -->
+            <div v-if="currentEvent.image || currentEvent.video" class="mb-6 rounded-lg overflow-hidden neon-border">
+                <img v-if="currentEvent.image" :src="currentEvent.image" alt="事件图片" class="w-full h-auto rounded-lg">
+                <video v-else-if="currentEvent.video" :src="currentEvent.video" autoplay loop muted class="w-full h-auto rounded-lg">
+                    您的浏览器不支持视频播放
+                </video>
+            </div>
+
+            <!-- 事件文本 -->
+            <div class="mb-8 typewriter-container">
+                <p class="text-lg leading-relaxed typewriter-text">
+                    {{ displayedText }}
+                </p>
+            </div>
+
+            <!-- 交互按钮 -->
+            <div class="flex flex-col gap-4">
+                <!-- 选择类型事件 -->
+                <div v-if="currentEvent.type === '选择'" class="flex flex-col sm:flex-row gap-4">
+                    <button 
+                        @click="makeChoice(1)"
+                        class="cyber-button"
+                    >
+                        {{ currentEvent.option1 }}
+                    </button>
+                    <button 
+                        @click="makeChoice(2)"
+                        class="cyber-button red"
+                    >
+                        {{ currentEvent.option2 }}
+                    </button>
+                </div>
+
+                <!-- 提示/信息类型事件 -->
+                <button 
+                    v-else-if="currentEvent.type === '提示' || currentEvent.type === '信息'"
+                    @click="nextEvent"
+                    class="cyber-button mx-auto"
+                >
+                    继续
+                </button>
+
+                <!-- 结局/结束语类型事件 -->
+                <div v-else-if="currentEvent.type === '结局' || currentEvent.type === '结束语'" class="flex flex-col items-center gap-6">
+                    <div class="text-2xl font-bold text-yellow-400">
+                        最终玩机器指数: {{ machineIndex }}
+                    </div>
+                    <button 
+                        @click="resetGame"
+                        class="cyber-button"
+                    >
+                        再活一次 (重开)
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- 日志走马灯 -->
+        <section class="max-w-4xl mx-auto mt-8 glass-card rounded-xl border border-gray-700 p-4">
+            <h2 class="text-lg font-semibold mb-3 text-green-400">直播间聊天</h2>
+            <div class="custom-scrollbar max-h-40 overflow-y-auto text-sm space-y-2">
+                <div v-for="(log, index) in eventHistory" :key="index" class="log-item">
+                    <span class="log-user">{{ getRandomUser() }}:</span>
+                    <span class="log-event">{{ log }}</span>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        // 生成随机弹幕
+        function generateDanmaku() {
+            const danmakuContainer = document.getElementById('danmakuContainer');
+            const danmakuTexts = ['6657', '露出獠牙', '真大接', '盲也是真盲', '红温了', '超级大爆', '玩机器', '6657UPUP', '登山', '玉玉', '阴阳单', '黄金比钻石更保值'];
+            
+            setInterval(() => {
+                const danmaku = document.createElement('div');
+                danmaku.className = 'danmaku';
+                danmaku.textContent = danmakuTexts[Math.floor(Math.random() * danmakuTexts.length)];
+                danmaku.style.top = Math.random() * 100 + '%';
+                danmaku.style.color = ['#00ff00', '#ff0000', '#00ffff', '#ffff00'][Math.floor(Math.random() * 4)];
+                danmaku.style.animationDuration = (Math.random() * 10 + 10) + 's';
+                danmakuContainer.appendChild(danmaku);
+                
+                setTimeout(() => {
+                    danmaku.remove();
+                }, 20000);
+            }, 500);
+        }
+
+        createApp({
+            data() {
+                return {
+                    // 核心全局状态
+                    machineIndex: 0, // 玩机器指数，初始值为0
+                    currentEvent: mainStory[0], // 当前正在渲染的事件对象
+                    displayedText: '', // 当前显示的文本（用于打字机效果）
+                    eventHistory: [], // 事件历史记录
+                    isGameOver: false, // 游戏是否结束
+                    currentEventIndex: 0, // 当前主线事件索引
+                    isMainStory: true, // 当前是否在主线故事中
+                    scoreAnimationClass: '', // 分数动画类
+                    screenAnimationClass: '' // 屏幕动画类
+                };
+            },
+            mounted() {
+                // 游戏初始化，加载主线第一个事件
+                this.initGame();
+                // 生成背景弹幕
+                generateDanmaku();
+            },
+            methods: {
+                // 初始化游戏
+                initGame() {
+                    this.machineIndex = 0;
+                    this.eventHistory = [];
+                    this.isGameOver = false;
+                    this.currentEventIndex = 0;
+                    this.isMainStory = true;
+                    this.loadEvent(mainStory[0]);
+                },
+
+                // 重置游戏
+                resetGame() {
+                    this.initGame();
+                },
+
+                // 加载事件
+                loadEvent(event) {
+                    this.currentEvent = event;
+                    this.typewriterEffect();
+                },
+
+                // 打字机效果
+                typewriterEffect() {
+                    const fullText = this.currentEvent.text ? this.currentEvent.text.replace('{machineIndex}', this.machineIndex) : '';
+                    this.displayedText = '';
+                    
+                    let index = 0;
+                    const typingSpeed = 30; // 打字速度（毫秒/字符）
+                    
+                    const typingInterval = setInterval(() => {
+                        if (index< fullText.length) {
+                            this.displayedText = fullText.substring(0, index + 1);
+                            index++;
+                        } else {
+                            clearInterval(typingInterval);
+                        }
+                    }, typingSpeed);
+                },
+
+                // 继续下一个事件
+                nextEvent() {
+                    // 严格线性自增，忽略任何前置条件
+                    this.currentEventIndex++;
+                    if (this.currentEventIndex < mainStory.length) {
+                        this.loadEvent(mainStory[this.currentEventIndex]);
+                    } else {
+                        // 主线结束
+                        this.isGameOver = true;
+                    }
+                },
+
+                // 做出选择
+                makeChoice(choiceNum) {
+                    const currentEvent = this.currentEvent;
+                    let effect = choiceNum === 1 ? currentEvent.effect1 : currentEvent.effect2;
+                    let optionText = choiceNum === 1 ? currentEvent.option1 : currentEvent.option2;
+
+                    // 1. 结算分数
+                    this.machineIndex += effect;
+
+                    // 设置分数动画
+                    if (effect > 0) {
+                        this.scoreAnimationClass = 'score-up';
+                        this.screenAnimationClass = 'green-glow';
+                    } else if (effect < 0) {
+                        this.scoreAnimationClass = 'score-down';
+                        this.screenAnimationClass = 'shake red-temperature';
+                    }
+
+                    // 清除动画类
+                    setTimeout(() => {
+                        this.scoreAnimationClass = '';
+                        this.screenAnimationClass = '';
+                    }, 500);
+
+                    // 记录事件历史
+                    const logEntry = `[${currentEvent.id}] ${currentEvent.text} -> [选择] ${optionText} (${effect > 0 ? '+' : ''}${effect})`;
+                    this.eventHistory.push(logEntry);
+
+                    // 2. 分支拦截判定
+                    // 如果选择的效果为负数，并且该事件的is_branch字段为"是"，则触发提前结束逻辑
+                    if (effect < 0 && currentEvent.is_branch === "是") {
+                        // 3. 执行IF线跳转
+                        // 构造目标结局的ID：使用split.join确保小数点能被正确替换为下划线
+                        const targetId = 'IF_' + currentEvent.id.split('.').join('_');
+                        // 在ifStory数组中查找对应的结局事件
+                        const ifEvent = ifStory.find(event => event.id === targetId);
+                        
+                        if (ifEvent) {
+                            // 跳转到平行宇宙结局
+                            this.isMainStory = false;
+                            this.loadEvent(ifEvent);
+                            this.isGameOver = true;
+                        } else {
+                            // 如果未找到对应的IF线事件，继续主线
+                            this.nextEvent();
+                        }
+                    } else {
+                        // 4. 正常推进
+                        // 如果未触发拦截（选了加分的选项，或者is_branch为'否'的纯玩梗扣分项），则正常执行currentEventIndex++
+                        this.nextEvent();
+                    }
+                },
+
+                // 获取随机用户ID
+                getRandomUser() {
+                    const users = [
+                        '[房管] 狗头人', '[钻粉] 纯路人', '[超粉] 6657', '[粉丝] 玩机器', 
+                        '[观众] 红温了', '[观众] 超级大爆', '[房管] 登山', '[钻粉] 玉玉',
+                        '[粉丝] 阴阳单', '[观众] 黄金比钻石更保值', '[超粉] 露出獠牙', '[观众] 真大接'
+                    ];
+                    return users[Math.floor(Math.random() * users.length)];
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
